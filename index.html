@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Emberfall Vale — Open World</title>
+<style>html,body{margin:0;height:100%;background:#0b1020;overflow:hidden;font-family:Georgia,serif}canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none;color:#fff}</style>
+</head><body><canvas id="c"></canvas>
+<script>
+// Emberfall Vale: a walkable open-world in one static file.
+// WASD/arrows move, Shift sprint, E talk/quest, M map, 1-4 fast travel landmarks.
+const cv=document.getElementById('c'),x=cv.getContext('2d');
+let W,H;function rs(){W=cv.width=innerWidth;H=cv.height=innerHeight}addEventListener('resize',rs);rs();
+// deterministic world gen
+let seed=1337;const rnd=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff};
+const WORLD=4200, trees=[],rocks=[],flowers=[],houses=[],npcs=[];
+const landmarks=[
+ {name:'Emberfall Village',x:2100,y:2150,c:'#ffb347',icon:'⌂'},
+ {name:'Sunspire Tower',x:700,y:650,c:'#ffe27a',icon:'♜'},
+ {name:'Moonmere Lake',x:3300,y:900,c:'#7ad7ff',icon:'≈'},
+ {name:'Whisperwood',x:900,y:3300,c:'#8dff9a',icon:'♣'},
+ {name:'Dragonperch Peak',x:3450,y:3400,c:'#ff8a7a',icon:'▲'}];
+for(let i=0;i<900;i++)trees.push({x:rnd()*WORLD,y:rnd()*WORLD,s:.7+rnd()*.9,hue:rnd()});
+for(let i=0;i<220;i++)rocks.push({x:rnd()*WORLD,y:rnd()*WORLD,s:.5+rnd()});
+for(let i=0;i<1400;i++)flowers.push({x:rnd()*WORLD,y:rnd()*WORLD,c:['#ffd166','#ff8fab','#cdb4ff','#ffffff'][i%4]});
+for(let i=0;i<26;i++){const a=rnd()*6.28,r=90+rnd()*260;houses.push({x:2100+Math.cos(a)*r,y:2150+Math.sin(a)*r*.7,s:.8+rnd()*.5,roof:['#b5523c','#8c4a6e','#3c6eb5'][i%3]})}
+const names=['Mira the Herbalist','Old Bram','Sella the Bard','Fenwick','Captain Yara','Pip'];
+names.forEach((n,i)=>npcs.push({name:n,x:1950+rnd()*350,y:2000+rnd()*320,c:['#ff8fab','#ffd166','#8dff9a','#7ad7ff','#cdb4ff','#ffb347'][i],
+ line:['The vale glows at dusk. Follow the lanterns north.','Lost my compass at Moonmere again, hero.','I wrote a song about you. It has one verse so far.','Dragonperch? Bring a warm cloak and low expectations.','Roads are safe. Mostly. Mind the whispering trees.','I found a shiny rock! It is mine. Probably.'][i]}));
+const quests=[
+ {title:'Lanterns of Emberfall',desc:'Visit all 5 landmarks of the vale',done:new Set()},
+ {title:'Voices of the Vale',desc:'Talk to 6 villagers (E)',done:new Set()},
+ {title:'Shiny Things',desc:'Collect 12 ember crystals',done:new Set()}];
+const crystals=[];for(let i=0;i<40;i++)crystals.push({x:200+rnd()*3800,y:200+rnd()*3800,got:false});
+let px=2100,py=2350,dir=1,walk=0,keys={},msg='',msgT=0,showMap=false,t0=performance.now();
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=1;
+ if(e.key.toLowerCase()==='m')showMap=!showMap;
+ if(['1','2','3','4','5'].includes(e.key)){const L=landmarks[+e.key-1];px=L.x;py=L.y+120;flash('Fast travel → '+L.name)}
+ if(e.key.toLowerCase()==='e')interact();});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
+function flash(m){msg=m;msgT=performance.now()}
+function interact(){for(const n of npcs)if(Math.hypot(px-n.x,py-n.y)<90){flash(n.name+': “'+n.line+'”');quests[1].done.add(n.name);return}
+ flash('Nothing here but wind and wildflowers.')}
+function ground(camx,camy){
+ const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#2e6b4f');g.addColorStop(1,'#1d4a38');x.fillStyle=g;x.fillRect(0,0,W,H);
+ // meadow patches
+ for(let i=0;i<60;i++){const gx=((i*733)%WORLD)-camx,gy=((i*389)%WORLD)-camy;
+  if(gx>-300&&gx<W+300&&gy>-200&&gy<H+200){x.fillStyle=i%2?'rgba(255,255,180,.05)':'rgba(0,0,0,.08)';
+   x.beginPath();x.ellipse(gx,gy,180,70,i,0,7);x.fill()}}
+ // river to lake
+ x.strokeStyle='rgba(90,180,255,.55)';x.lineWidth=46;x.lineCap='round';x.beginPath();
+ x.moveTo(3300-camx,900-camy);x.bezierCurveTo(2800-camx,1500-camy,2600-camx,2100-camy,2100-camx,2900-camy);x.stroke();
+ x.strokeStyle='rgba(180,230,255,.5)';x.lineWidth=10;x.stroke();
+ // roads between landmarks
+ x.strokeStyle='rgba(214,178,120,.75)';x.lineWidth=20;
+ const road=(a,b)=>{x.beginPath();x.moveTo(a.x-camx,a.y-camy);x.quadraticCurveTo((a.x+b.x)/2-camx+160,(a.y+b.y)/2-camy-120,b.x-camx,b.y-camy);x.stroke()};
+ road(landmarks[0],landmarks[1]);road(landmarks[0],landmarks[2]);road(landmarks[0],landmarks[3]);road(landmarks[0],landmarks[4]);
+ // lake
+ const lg=x.createRadialGradient(3300-camx,900-camy,40,3300-camx,900-camy,430);
+ lg.addColorStop(0,'#9fe3ff');lg.addColorStop(1,'#2b7fb8');x.fillStyle=lg;
+ x.beginPath();x.ellipse(3300-camx,900-camy,430,260,.3,0,7);x.fill();
+ x.fillStyle='rgba(255,255,255,.35)';for(let i=0;i<14;i++){x.beginPath();x.ellipse(3300-camx-300+i*46,860-camy+((i*53)%90),26,4,0,0,7);x.fill()}
+ // mountain
+ const mx=3450-camx,my=3400-camy;const mg=x.createLinearGradient(mx,my-420,mx,my+200);
+ mg.addColorStop(0,'#e8ecf5');mg.addColorStop(.35,'#8a93a8');mg.addColorStop(1,'#4c5468');x.fillStyle=mg;
+ x.beginPath();x.moveTo(mx-460,my+220);x.lineTo(mx,my-440);x.lineTo(mx+460,my+220);x.closePath();x.fill();
+ x.fillStyle='rgba(255,255,255,.9)';x.beginPath();x.moveTo(mx-110,my-290);x.lineTo(mx,my-440);x.lineTo(mx+120,my-285);x.lineTo(mx+40,my-320);x.lineTo(mx-30,my-275);x.closePath();x.fill();
+}
+function tree(t,camx,camy){const sx=t.x-camx,sy=t.y-camy;if(sx<-80||sx>W+80||sy<-160||sy>H+80)return;
+ x.fillStyle='rgba(0,0,0,.25)';x.beginPath();x.ellipse(sx+10,sy+6,30*t.s,9*t.s,0,0,7);x.fill();
+ x.fillStyle='#5b3a24';x.fillRect(sx-4*t.s,sy-34*t.s,8*t.s,36*t.s);
+ const cols=t.hue>.85?['#d97b4f','#b5523c','#e8a15c']:['#2f7d4f','#3f9e5f','#256b42'];
+ cols.forEach((c,i)=>{x.fillStyle=c;x.beginPath();x.arc(sx+(i-1)*16*t.s,sy-(58+i*16)*t.s,(34-i*6)*t.s,0,7);x.fill()});
+ x.fillStyle='rgba(255,255,220,.25)';x.beginPath();x.arc(sx-12*t.s,sy-84*t.s,14*t.s,0,7);x.fill()}
+function house(h,camx,camy){const sx=h.x-camx,sy=h.y-camy;if(sx<-140||sx>W+140||sy<-160||sy>H+100)return;const s=h.s;
+ x.fillStyle='rgba(0,0,0,.3)';x.beginPath();x.ellipse(sx+8,sy+8,62*s,14*s,0,0,7);x.fill();
+ x.fillStyle='#f2e3c6';x.fillRect(sx-46*s,sy-58*s,92*s,58*s);
+ x.fillStyle=h.roof;x.beginPath();x.moveTo(sx-58*s,sy-56*s);x.lineTo(sx,sy-104*s);x.lineTo(sx+58*s,sy-56*s);x.closePath();x.fill();
+ x.fillStyle='#6b4429';x.fillRect(sx-11*s,sy-36*s,22*s,36*s);
+ x.fillStyle='#ffd166';x.fillRect(sx-34*s,sy-44*s,16*s,16*s);x.fillRect(sx+18*s,sy-44*s,16*s,16*s);
+ x.strokeStyle='rgba(90,60,30,.6)';x.strokeRect(sx-34*s,sy-44*s,16*s,16*s);x.strokeRect(sx+18*s,sy-44*s,16*s,16*s)}
+function tower(camx,camy){const sx=700-camx,sy=650-camy;if(sx<-200||sx>W+200)return;
+ x.fillStyle='rgba(0,0,0,.3)';x.beginPath();x.ellipse(sx+10,sy+10,80,16,0,0,7);x.fill();
+ const g=x.createLinearGradient(sx-46,0,sx+46,0);g.addColorStop(0,'#9aa3b8');g.addColorStop(.5,'#d7dce8');g.addColorStop(1,'#7c859c');
+ x.fillStyle=g;x.fillRect(sx-46,sy-330,92,330);
+ x.fillStyle='#5b6478';for(let i=0;i<6;i++)x.fillRect(sx-46+i*17,sy-356,12,28);
+ x.fillStyle='#3c6eb5';x.beginPath();x.moveTo(sx-58,sy-352);x.lineTo(sx,sy-452);x.lineTo(sx+58,sy-352);x.closePath();x.fill();
+ x.fillStyle='#ffd166';x.beginPath();x.arc(sx,sy-452,8,0,7);x.fill();
+ x.fillStyle='#ffe9a8';[-260,-190,-120].forEach(dy=>{x.beginPath();x.arc(sx,sy+dy,11,0,7);x.fill()});
+ x.fillStyle='#4a3520';x.fillRect(sx-16,sy-52,32,52)}
+function person(sx,sy,c,scale,phase,label){
+ x.fillStyle='rgba(0,0,0,.35)';x.beginPath();x.ellipse(sx,sy+4,20*scale,6*scale,0,0,7);x.fill();
+ const bob=Math.sin(phase)*3*scale;
+ x.fillStyle=c;x.beginPath();x.moveTo(sx-15*scale,sy);x.quadraticCurveTo(sx-17*scale,sy-44*scale+bob,sx,sy-46*scale+bob);
+ x.quadraticCurveTo(sx+17*scale,sy-44*scale+bob,sx+15*scale,sy);x.closePath();x.fill();
+ x.fillStyle='#f2c9a0';x.beginPath();x.arc(sx,sy-58*scale+bob,13*scale,0,7);x.fill();
+ x.fillStyle='#3a2a1c';x.beginPath();x.arc(sx,sy-64*scale+bob,13*scale,Math.PI,0);x.fill();
+ if(label){x.font='600 13px Georgia';x.textAlign='center';
+  x.fillStyle='rgba(0,0,0,.55)';const w=x.measureText(label).width+16;
+  x.beginPath();x.roundRect(sx-w/2,sy-96*scale+bob,w,20,9);x.fill();
+  x.fillStyle='#fff';x.fillText(label,sx,sy-82*scale+bob)}}
+function frame(now){
+ const dt=Math.min(50,now-(frame.p||now));frame.p=now;
+ const sp=(keys['shift']?7.5:4.2)*dt/16.7;let mx=0,my=0;
+ if(keys['w']||keys['arrowup'])my-=sp;if(keys['s']||keys['arrowdown'])my+=sp;
+ if(keys['a']||keys['arrowleft']){mx-=sp;dir=-1}if(keys['d']||keys['arrowright']){mx+=sp;dir=1}
+ px=Math.max(60,Math.min(WORLD-60,px+mx));py=Math.max(60,Math.min(WORLD-60,py+my));
+ if(mx||my)walk+=dt*.012;
+ for(const c of crystals)if(!c.got&&Math.hypot(px-c.x,py-c.y)<46){c.got=true;quests[2].done.add(c);flash('✦ Ember crystal collected ('+quests[2].done.size+'/12)')}
+ for(const L of landmarks)if(Math.hypot(px-L.x,py-L.y)<300&&!quests[0].done.has(L.name)){quests[0].done.add(L.name);flash('⌂ Discovered: '+L.name+' ('+quests[0].done.size+'/5)')}
+ const camx=px-W/2,camy=py-H/2;
+ ground(camx,camy);
+ for(const f of flowers){const sx=f.x-camx,sy=f.y-camy;if(sx<0||sx>W||sy<0||sy>H)continue;
+  x.fillStyle=f.c;x.beginPath();x.arc(sx,sy,3,0,7);x.fill()}
+ for(const r of rocks){const sx=r.x-camx,sy=r.y-camy;if(sx<-60||sx>W+60||sy<-60||sy>H+60)continue;
+  x.fillStyle='#8a93a8';x.beginPath();x.ellipse(sx,sy,26*r.s,16*r.s,.4,0,7);x.fill();
+  x.fillStyle='#aab3c6';x.beginPath();x.ellipse(sx-6*r.s,sy-6*r.s,15*r.s,9*r.s,.4,0,7);x.fill()}
+ // depth-sorted sprites
+ const spr=[];
+ trees.forEach(t=>spr.push({y:t.y,f:()=>tree(t,camx,camy)}));
+ houses.forEach(h=>spr.push({y:h.y,f:()=>house(h,camx,camy)}));
+ npcs.forEach((n,i)=>spr.push({y:n.y,f:()=>person(n.x-camx,n.y-camy,n.c,1,now*.002+i,n.name)}));
+ crystals.forEach(c=>{if(!c.got)spr.push({y:c.y,f:()=>{const sx=c.x-camx,sy=c.y-camy+Math.sin(now*.004+c.x)*5;
+   x.save();x.translate(sx,sy);x.rotate(Math.PI/4);x.fillStyle='#ffb347';x.shadowColor='#ff9a3c';x.shadowBlur=18;
+   x.fillRect(-9,-9,18,18);x.fillStyle='#ffe2b0';x.fillRect(-4,-4,8,8);x.restore()}})});
+ spr.push({y:650,f:()=>tower(camx,camy)});
+ spr.push({y:py,f:()=>person(W/2,H/2,'#3c6eb5',1.25,walk,'You')});
+ spr.sort((a,b)=>a.y-b.y).forEach(s=>s.f());
+ // landmark beacons + labels
+ x.textAlign='center';
+ for(const L of landmarks){const sx=L.x-camx,sy=L.y-camy;if(sx<-200||sx>W+200||sy<-200||sy>H+200)continue;
+  x.fillStyle=L.c;x.shadowColor=L.c;x.shadowBlur=16;x.font='30px Georgia';x.fillText(L.icon,sx,sy-130+Math.sin(now*.003)*5);x.shadowBlur=0;
+  x.font='700 19px Georgia';x.fillStyle='rgba(0,0,0,.5)';const w=x.measureText(L.name).width+22;
+  x.beginPath();x.roundRect(sx-w/2,sy-122,w,28,13);x.fill();x.fillStyle='#fff';x.fillText(L.name,sx,sy-102)}
+ // dusk vignette + light
+ const day=.5+.5*Math.sin((now-t0)/60000);
+ const vg=x.createRadialGradient(W/2,H/2,H*.35,W/2,H/2,H*.95);
+ vg.addColorStop(0,'rgba(255,180,90,0)');vg.addColorStop(1,'rgba(10,10,40,.45)');x.fillStyle=vg;x.fillRect(0,0,W,H);
+ x.fillStyle='rgba(255,150,70,'+(.10+.08*day)+')';x.fillRect(0,0,W,H);
+ hud(now);
+ requestAnimationFrame(frame)}
+function panel(pxx,pyy,w,h){x.fillStyle='rgba(12,16,34,.78)';x.strokeStyle='rgba(255,209,102,.55)';x.lineWidth=1.5;
+ x.beginPath();x.roundRect(pxx,pyy,w,h,14);x.fill();x.stroke()}
+function hud(now){
+ panel(18,18,330,118);x.textAlign='left';x.fillStyle='#ffd166';x.font='700 26px Georgia';
+ x.fillText('✦ Emberfall Vale',36,52);
+ x.fillStyle='#e8ecf5';x.font='15px Georgia';
+ x.fillText('WASD move · Shift sprint · E talk',36,78);
+ x.fillText('M map · 1–5 fast travel to landmarks',36,100);
+ x.fillStyle='#ffb347';x.fillText('✦ Crystals '+quests[2].done.size+'/12    ⌂ Landmarks '+quests[0].done.size+'/5',36,124);
+ // quest tracker
+ panel(W-348,18,330,150);x.fillStyle='#ffd166';x.font='700 19px Georgia';x.fillText('Quest Log',W-330,48);
+ x.font='15px Georgia';let qy=76;
+ const totals=[5,6,12];
+ quests.forEach((q,i)=>{const done=q.done.size>=totals[i];
+  x.fillStyle=done?'#8dff9a':'#fff';x.fillText((done?'✓ ':'○ ')+q.title+'  '+Math.min(q.done.size,totals[i])+'/'+totals[i],W-330,qy);
+  x.fillStyle='rgba(255,255,255,.65)';x.font='13px Georgia';x.fillText('   '+q.desc,W-330,qy+19);x.font='15px Georgia';qy+=44});
+ // minimap
+ const ms=190,mx0=W-ms-18,my0=H-ms-18;panel(mx0-8,my0-8,ms+16,ms+16);
+ x.save();x.beginPath();x.roundRect(mx0,my0,ms,ms,10);x.clip();
+ x.fillStyle='#1d4a38';x.fillRect(mx0,my0,ms,ms);
+ x.fillStyle='#2b7fb8';x.beginPath();x.ellipse(mx0+3300/WORLD*ms,my0+900/WORLD*ms,22,13,.3,0,7);x.fill();
+ x.fillStyle='#8a93a8';x.beginPath();const mxx=mx0+3450/WORLD*ms,myy=my0+3400/WORLD*ms;
+ x.moveTo(mxx-20,myy+12);x.lineTo(mxx,myy-22);x.lineTo(mxx+20,myy+12);x.fill();
+ for(const L of landmarks){x.fillStyle=L.c;x.beginPath();x.arc(mx0+L.x/WORLD*ms,my0+L.y/WORLD*ms,5,0,7);x.fill()}
+ x.fillStyle='#fff';x.strokeStyle='#3c6eb5';x.lineWidth=2.5;x.beginPath();
+ x.arc(mx0+px/WORLD*ms,my0+py/WORLD*ms,6,0,7);x.fill();x.stroke();x.restore();
+ if(msg&&now-msgT<4200){x.font='600 19px Georgia';const w=Math.min(W-80,x.measureText(msg).width+44);
+  panel(W/2-w/2,H-92,w,46);x.fillStyle='#fff';x.textAlign='center';x.fillText(msg,W/2,H-62)}
+ if(showMap){x.fillStyle='rgba(8,10,24,.88)';x.fillRect(0,0,W,H);
+  const s=Math.min(W,H)*.86,ox=(W-s)/2,oy=(H-s)/2;
+  x.fillStyle='#1d4a38';x.beginPath();x.roundRect(ox,oy,s,s,18);x.fill();
+  x.strokeStyle='#ffd166';x.stroke();
+  x.fillStyle='#2b7fb8';x.beginPath();x.ellipse(ox+3300/WORLD*s,oy+900/WORLD*s,s*.1,s*.06,.3,0,7);x.fill();
+  x.textAlign='center';x.font='700 30px Georgia';x.fillStyle='#ffd166';x.fillText('Map of Emberfall Vale',W/2,oy-16);
+  for(const L of landmarks){const sx=ox+L.x/WORLD*s,sy=oy+L.y/WORLD*s;
+   x.fillStyle=L.c;x.font='26px Georgia';x.fillText(L.icon,sx,sy);
+   x.font='600 16px Georgia';x.fillStyle='#fff';x.fillText(L.name,sx,sy+24)}
+  x.fillStyle='#fff';x.beginPath();x.arc(ox+px/WORLD*s,oy+py/WORLD*s,8,0,7);x.fill();
+  x.font='15px Georgia';x.fillText('You are here · press M to close',W/2,oy+s+30)}
+}
+flash('Welcome to Emberfall Vale — follow the roads, hero.');
+requestAnimationFrame(frame);
+// demo mode for screenshots: ?demo=1..4 teleports the hero
+const demo=new URLSearchParams(location.search).get('demo');
+if(demo){const spots=[[2100,2380],[760,820],[3050,1150],[3200,3250]];const s=spots[+demo-1]||spots[0];px=s[0];py=s[1]}
+</script></body></html>
