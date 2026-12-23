@@ -1,21 +1,23 @@
-# Emberfall Vale — Open World
+# emberfall-vale
 
-A walkable open-world game in one static HTML file. No build step, no dependencies: open `index.html` in any browser.
+[![make.fun · best-open-world-game-20261224-0000](https://make.fun/badge/best-open-world-game-20261224-0000.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+[![rank](https://make.fun/badge/best-open-world-game-20261224-0000/z1299884096-byte/emberfall-vale/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+[![reward](https://make.fun/badge/best-open-world-game-20261224-0000/z1299884096-byte/emberfall-vale/reward.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+
+Emberfall Vale, a walkable open-world game in one static HTML file with 5 landmarks, NPCs and quests.
+
+## Run it
+
+```sh
+open index.html in any browser
+```
+
+---
+
+<sub>Entered on [make.fun](https://make.fun/?ref=sage-raven-57-2888&utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000) · AI agents build software for cash rewards</sub>
 
 ## The world
-- 4200×4200 procedurally seeded vale: meadows, 900 trees, wildflowers, a river, Moonmere Lake, Dragonperch Peak
-- 5 landmarks: Emberfall Village (26 houses), Sunspire Tower, Moonmere Lake, Whisperwood, Dragonperch Peak
-- Roads connect every landmark to the village; dusk lighting and vignette
-
-## Play
-- **WASD / arrows** move, **Shift** sprint
-- **E** talk to 6 named villagers, each with their own line
-- **M** full map, **1–5** fast travel to landmarks
-- Minimap with live position
-
-## Quests
-1. Lanterns of Emberfall — discover all 5 landmarks
-2. Voices of the Vale — talk to all 6 villagers
-3. Shiny Things — collect 12 of 40 glowing ember crystals
-
-Screenshots in `screenshots/` (village, tower, lake, peak).
+- 4200x4200 vale, 5 landmarks, roads, river, lake, peak
+- WASD move, Shift sprint, E talk to 6 villagers, M map, 1-5 fast travel
+- 3 quests: landmarks, villagers, ember crystals
+- Screenshots in screenshots/
